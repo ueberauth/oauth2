@@ -49,8 +49,12 @@ defmodule OAuth2.Response do
   defp decode_response_body("", _type, _), do: ""
   defp decode_response_body(" ", _type, _), do: ""
 
+  # A body the serializer cannot decode (for example an HTML error page from a
+  # gateway) is kept as the raw binary instead of raising.
   defp decode_response_body(body, _type, serializer) when serializer != nil do
     serializer.decode!(body)
+  rescue
+    _ -> body
   end
 
   # Facebook sends text/plain tokens!?

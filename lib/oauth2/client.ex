@@ -275,14 +275,28 @@ defmodule OAuth2.Client do
     {client, url} = token_url(client, params, headers)
 
     case Request.request(method, client, url, client.params, client.headers, opts) do
-      {:ok, response} ->
-        token = AccessToken.new(response.body)
-        {:ok, %{client | headers: [], params: %{}, token: token}}
+      {:ok, %Response{body: body} = response} ->
+        if token_body?(client, response) do
+          token = AccessToken.new(body)
+          {:ok, %{client | headers: [], params: %{}, token: token}}
+        else
+          {:error, %Error{reason: "Unexpected token response body: #{inspect(body)}"}}
+        end
 
       {:error, error} ->
         {:error, error}
     end
   end
+
+  # A map is a parsed token response. A binary is only acceptable when no
+  # serializer applies to the response; otherwise it is a body that failed to
+  # decode and is not a token.
+  defp token_body?(_client, %Response{body: body}) when is_map(body), do: true
+
+  defp token_body?(client, %Response{body: body, headers: headers}) when is_binary(body),
+    do: Client.get_serializer(client, OAuth2.Util.content_type(headers)) == nil
+
+  defp token_body?(_client, _response), do: false
 
   @doc """
   Same as `get_token/4` but raises `OAuth2.Error` if an error occurs during the

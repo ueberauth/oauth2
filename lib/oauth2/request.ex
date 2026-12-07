@@ -108,9 +108,11 @@ defmodule OAuth2.Request do
       status when status in 200..399 ->
         {:ok, resp}
 
-      status when status in 400..599 ->
+      _status ->
         {:error, resp}
     end
+  rescue
+    error in Error -> {:error, error}
   end
 
   defp req_headers(%Client{token: nil} = client, headers),

@@ -90,10 +90,10 @@ defmodule OAuth2.AccessToken do
   def expires_at(nil), do: nil
 
   def expires_at(val) when is_binary(val) do
-    val
-    |> Integer.parse()
-    |> elem(0)
-    |> expires_at
+    case Integer.parse(val) do
+      {int, _rest} -> expires_at(int)
+      :error -> nil
+    end
   end
 
   def expires_at(int), do: unix_now() + int
