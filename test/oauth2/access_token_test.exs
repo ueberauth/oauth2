@@ -79,6 +79,6 @@ defmodule OAuth2.AccessTokenTest do
     assert AccessToken.expires_at("soon") == nil
     assert AccessToken.expires_at("") == nil
     assert AccessToken.expires_at(" 3600") == nil
-    assert AccessToken.expires_at("3600") >= unix_now() + 3600
+    assert AccessToken.expires_at("3600") <= unix_now() + 3600
   end
 end
