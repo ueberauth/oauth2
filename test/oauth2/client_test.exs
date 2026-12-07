@@ -36,6 +36,55 @@ defmodule OAuth2.ClientTest do
     assert query["response_type"] == "code"
   end
 
+  describe "get_token/4 with a malformed provider response" do
+    defp token_response(server, status, content_type, body) do
+      Bypass.expect(server, fn conn ->
+        conn =
+          if content_type, do: put_resp_header(conn, "content-type", content_type), else: conn
+
+        send_resp(conn, status, body)
+      end)
+    end
+
+    test "JSON array body returns an error", %{client: client, server: server} do
+      token_response(server, 200, "application/json", "[1]")
+      assert {:error, %OAuth2.Error{}} = Client.get_token(client, code: "x")
+      assert_raise OAuth2.Error, fn -> Client.get_token!(client, code: "x") end
+    end
+
+    test "undecodable body on a 2xx returns an error", %{client: client, server: server} do
+      token_response(server, 200, "application/json", "<html>oops</html>")
+      assert {:error, %OAuth2.Error{}} = Client.get_token(client, code: "x")
+    end
+
+    test "unparseable expires_in is ignored", %{client: client, server: server} do
+      for bad <- ["soon", "", " 3600"] do
+        body = Jason.encode!(%{"access_token" => "AT", "expires_in" => bad})
+        token_response(server, 200, "application/json", body)
+
+        assert {:ok, %Client{token: token}} = Client.get_token(client, code: "x")
+        assert token.access_token == "AT"
+        assert token.expires_at == nil
+      end
+    end
+
+    test "content-type without a subtype returns an error", %{client: client, server: server} do
+      token_response(server, 200, "json", "{}")
+      assert {:error, %OAuth2.Error{reason: reason}} = Client.get_token(client, code: "x")
+      assert reason =~ "bad content-type"
+    end
+
+    test "5xx HTML page without a content-type returns the response", %{
+      client: client,
+      server: server
+    } do
+      token_response(server, 502, nil, "<html>Bad Gateway</html>")
+
+      assert {:error, %Response{status_code: 502, body: "<html>Bad Gateway</html>"}} =
+               Client.get_token(client, code: "x")
+    end
+  end
+
   test "get_token, get_token!", %{client: client, server: server} do
     bypass(server, "POST", "/oauth/token", fn conn ->
       assert conn.query_string == ""

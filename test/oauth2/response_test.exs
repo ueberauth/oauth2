@@ -29,4 +29,11 @@ defmodule OAuth2.ResponseTest do
     response = Response.new(client, 200, [{"content-type", "text/plain"}], ~S({"hello": "world"}))
     assert response.body == %{"hello" => "world"}
   end
+
+  test "keeps the raw body when the serializer cannot decode it" do
+    client = OAuth2.Client.put_serializer(%OAuth2.Client{}, "application/json", Jason)
+    body = "<html>Bad Gateway</html>"
+    response = Response.new(client, 502, [], body)
+    assert response.body == body
+  end
 end
